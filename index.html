@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>单词计数器 - 在线字数统计工具</title>
+  <meta name="description" content="免费在线字数统计工具，统计字符数、单词数、段落数、句子数，浏览器本地处理。">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://fm-han.github.io/word-counter/">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0a0a1a; color: #e2e8f0; font-family: system-ui, sans-serif; min-height: 100vh; }
+    .glass { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(20px); border-radius: 16px; }
+    .btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); transition: all 0.3s; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(99,102,241,0.4); }
+    .btn-outline { border: 1px solid rgba(99,102,241,0.4); transition: all 0.3s; }
+    .btn-outline:hover { background: rgba(99,102,241,0.1); }
+    textarea { background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; color: #e2e8f0; resize: vertical; }
+    textarea:focus { outline: none; border-color: #6366f1; }
+    .stat-card { background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.15); border-radius: 12px; padding: 16px; text-align: center; transition: transform 0.2s; }
+    .stat-card:hover { transform: translateY(-2px); }
+    .stat-number { font-size: 2rem; font-weight: 800; background: linear-gradient(135deg, #818cf8, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-start p-6">
+
+  <header class="text-center mb-8">
+    <h1 class="text-3xl font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">单词计数器</h1>
+    <p class="text-gray-400 mt-2 text-sm">字符数 / 单词数 / 段落 / 句子数 实时统计</p>
+  </header>
+
+  <main class="w-full max-w-2xl flex flex-col gap-4">
+
+    <!-- 统计卡片 -->
+    <div class="grid grid-cols-4 gap-3">
+      <div class="stat-card">
+        <div id="statChars" class="stat-number">0</div>
+        <div class="text-xs text-gray-500 mt-1">字符数</div>
+      </div>
+      <div class="stat-card">
+        <div id="statCharsNoSpace" class="stat-number">0</div>
+        <div class="text-xs text-gray-500 mt-1">去空格</div>
+      </div>
+      <div class="stat-card">
+        <div id="statWords" class="stat-number">0</div>
+        <div class="text-xs text-gray-500 mt-1">单词数</div>
+      </div>
+      <div class="stat-card">
+        <div id="statSentences" class="stat-number">0</div>
+        <div class="text-xs text-gray-500 mt-1">句子数</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-3">
+      <div class="stat-card">
+        <div id="statParagraphs" class="stat-number">0</div>
+        <div class="text-xs text-gray-500 mt-1">段落数</div>
+      </div>
+      <div class="stat-card">
+        <div id="statChinese" class="stat-number">0</div>
+        <div class="text-xs text-gray-500 mt-1">中文字数</div>
+      </div>
+      <div class="stat-card">
+        <div id="statEnglish" class="stat-number">0</div>
+        <div class="text-xs text-gray-500 mt-1">英文字数</div>
+      </div>
+    </div>
+
+    <!-- 预估阅读/朗读时长 -->
+    <div class="glass p-4 flex justify-around text-center">
+      <div>
+        <div id="readTime" class="text-lg font-bold text-indigo-400">0 分钟</div>
+        <div class="text-xs text-gray-500">阅读时长</div>
+      </div>
+      <div class="border-l border-gray-700"></div>
+      <div>
+        <div id="speakTime" class="text-lg font-bold text-purple-400">0 分钟</div>
+        <div class="text-xs text-gray-500">朗读时长</div>
+      </div>
+    </div>
+
+    <!-- 输入区 -->
+    <div class="glass p-4">
+      <div class="flex justify-between items-center mb-2">
+        <label class="text-xs text-gray-500">输入文本</label>
+        <button onclick="clearAll()" class="text-xs text-gray-500 hover:text-gray-400">清空</button>
+      </div>
+      <textarea id="input" rows="10" class="w-full p-3" placeholder="在此输入或粘贴文本，统计将实时更新..." oninput="count()"></textarea>
+    </div>
+
+    <!-- 快捷模板 -->
+    <div class="glass p-4 text-xs text-gray-500">
+      <p class="mb-2 text-gray-400">快速测试：</p>
+      <div class="flex gap-2 flex-wrap">
+        <button onclick="loadSample('cn')" class="btn-outline px-3 py-1 rounded text-gray-400">中文段落</button>
+        <button onclick="loadSample('en')" class="btn-outline px-3 py-1 rounded text-gray-400">英文段落</button>
+        <button onclick="loadSample('mixed')" class="btn-outline px-3 py-1 rounded text-gray-400">中英混合</button>
+      </div>
+    </div>
+
+    <!-- 关键词密度 -->
+    <div class="glass p-4">
+      <div class="flex justify-between items-center mb-3">
+        <label class="text-xs text-gray-500">关键词密度（词频）</label>
+        <button onclick="copyTopWords()" class="text-xs text-indigo-400 hover:text-indigo-300">复制</button>
+      </div>
+      <div id="wordFreq" class="flex flex-wrap gap-2 text-xs"></div>
+    </div>
+
+  </main>
+
+  <script>
+    function count() {
+      const text = document.getElementById('input').value;
+      if (!text) {
+        ['statChars','statCharsNoSpace','statWords','statSentences','statParagraphs','statChinese','statEnglish'].forEach(id => document.getElementById(id).textContent = '0');
+        document.getElementById('readTime').textContent = '0 分钟';
+        document.getElementById('speakTime').textContent = '0 分钟';
+        document.getElementById('wordFreq').innerHTML = '';
+        return;
+      }
+
+      const chars = text.length;
+      const charsNoSpace = text.replace(/\s/g, '').length;
+      const chinese = (text.match(/[\u4e00-\u9fa5]/g) || []).length;
+      const english = (text.match(/[a-zA-Z]/g) || []).length;
+      const words = (text.match(/[a-zA-Z]+/g) || []).length;
+      const paragraphs = text.trim().split(/\n\s*\n+/).filter(p => p.trim()).length || (text.trim() ? 1 : 0);
+      const sentences = (text.match(/[.!?。！？]+/g) || []).length;
+      const chineseWords = chinese + english;
+
+      document.getElementById('statChars').textContent = chars;
+      document.getElementById('statCharsNoSpace').textContent = charsNoSpace;
+      document.getElementById('statWords').textContent = words + chineseWords;
+      document.getElementById('statSentences').textContent = Math.max(sentences, text.trim() ? 1 : 0);
+      document.getElementById('statParagraphs').textContent = paragraphs;
+      document.getElementById('statChinese').textContent = chinese;
+      document.getElementById('statEnglish').textContent = english;
+
+      // 阅读/朗读时长
+      document.getElementById('readTime').textContent = Math.ceil(chineseWords / 400) + ' 分钟';
+      document.getElementById('speakTime').textContent = Math.ceil(chineseWords / 200) + ' 分钟';
+
+      // 词频分析（仅英文）
+      const wordList = (text.match(/[a-zA-Z]+/g) || []).map(w => w.toLowerCase());
+      const freq = {};
+      wordList.forEach(w => { if (w.length > 2) freq[w] = (freq[w] || 0) + 1; });
+      const sorted = Object.entries(freq).sort((a,b) => b[1]-a[1]).slice(0, 10);
+      const freqDiv = document.getElementById('wordFreq');
+      if (sorted.length === 0) {
+        freqDiv.innerHTML = '<span class="text-gray-600">英文词频将在输入英文后显示</span>';
+      } else {
+        freqDiv.innerHTML = sorted.map(([word, cnt]) =>
+          `<span class="bg-indigo-500/20 text-indigo-300 px-2 py-1 rounded">${word} <b class="text-indigo-400">${cnt}</b></span>`
+        ).join('');
+      }
+    }
+
+    function loadSample(type) {
+      const samples = {
+        cn: '欢迎使用字数统计工具。这是一个中文段落，可以统计中文字符数量。无论输入多少内容，统计都会实时更新，方便您了解文本长度。',
+        en: 'Welcome to the word counter tool. This is an English paragraph for testing. You can type or paste any text here, and the statistics will update in real time.',
+        mixed: 'Hello！你好。欢迎使用。欢迎使用这套在线工具，无论中英文都可以统计。This tool supports both Chinese and English text counting.'
+      };
+      document.getElementById('input').value = samples[type];
+      count();
+    }
+
+    function copyTopWords() {
+      const text = document.getElementById('wordFreq').textContent;
+      if (!text || text.includes('英文词频')) return;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.querySelector('[onclick="copyTopWords()"]');
+        btn.textContent = '已复制!';
+        setTimeout(() => btn.textContent = '复制', 1500);
+      });
+    }
+
+    function clearAll() {
+      document.getElementById('input').value = '';
+      count();
+    }
+  </script>
+</body>
+</html>
